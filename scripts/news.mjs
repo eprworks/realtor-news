@@ -16,13 +16,15 @@ const QUERIES = [
   '공인중개사 시험', '전세사기 중개사', '부동산 중개', '중개업소', '프롭테크 중개',
 ];
 // 기사 제목으로 탭을 정해요
-const BROKER = /중개|공인중개|법정단체|부동산\s?플랫폼|프롭테크|허위매물|부동산\s?광고/;
+// '중개'만 있는 기사(배달앱·증권 중개 등)는 부동산 낱말이 같이 있을 때만 중개업계로 봐요
+const BROKER_STRONG = /공인중개|중개사|중개업|중개보수|중개법인|법정단체|프롭테크|허위매물|부동산\s?(플랫폼|광고)/;
+const isBroker = t => BROKER_STRONG.test(t) || (/중개/.test(t) && /부동산|주택|매물|전세|월세|임대|아파트|빌라|오피스텔/.test(t));
 const MARKET = /부동산|아파트|주택|집값|전세|월세|매매|분양|청약|재건축|재개발|대출|DSR|LTV|토지거래|입주|임대주택|주택공급|종부세|양도세|취득세|보유세|재산세|공시가|부동산원|국토부|국토교통부|LH|정비사업/;
 // 뉴스가 아닌 곳(블로그 등)과 광고성 기사는 빼요
 const NOT_NEWS = /브런치|프리미엄콘텐츠|^Daum$|블로그|티스토리|YouTube|유튜브|카페|네이버\s?밴드|Vietnam/i;
 const SKIP_TITLE = /\[?(포토|사진|부고|인사|동정|말말말)\]|모집\s?공고|합격자 발표 명단/;
 // 지회 성금·봉사·송년회 같은 미담 기사는 빼요 (중개 실무와 거리가 멀어서)
-const SKIP_CHARITY = /성금|기탁|후원|나눔|봉사|송년|연탄|이웃돕기|이웃사랑|생필품|온정|김장/;
+const SKIP_CHARITY = /성금|기탁|후원|나눔|봉사|송년|연탄|이웃돕기|이웃사랑|생필품|온정|김장|모금|밥상|온기|감사패/;
 const KEEP_DAYS = 30;            // 이보다 오래된 기사는 빼요
 const KEEP_MAX = [140, 100];     // 탭별로 남기는 최대 기사 수 (정책·시장, 중개업계)
 
@@ -75,7 +77,7 @@ for (const q of QUERIES) {
     const u = tag(it, 'link');
     const p = new Date(tag(it, 'pubDate'));
     if (!t || !/^https?:\/\//.test(u) || isNaN(p) || NOT_NEWS.test(s) || SKIP_TITLE.test(t) || SKIP_CHARITY.test(t)) continue;
-    const c = BROKER.test(t) ? 1 : MARKET.test(t) ? 0 : -1;
+    const c = isBroker(t) ? 1 : MARKET.test(t) ? 0 : -1;
     if (c < 0) continue;
     found.push({ t, u, s, p: p.toISOString(), c });
   }
@@ -86,7 +88,8 @@ if (ok === 0) { console.log('::warning::구글 뉴스를 하나도 받지 못해
 
 const since = Date.now() - KEEP_DAYS * 864e5;
 const seenU = new Set(), seenT = new Set(), items = [], cnt = [0, 0];
-const all = [...found, ...old].map(x => ({ ...x, c: x.c ?? (BROKER.test(x.t) ? 1 : 0) }))
+const all = [...found, ...old].map(x => ({ ...x, c: isBroker(x.t) ? 1 : 0 }))
+  .filter(x => !SKIP_CHARITY.test(x.t) && (x.c || MARKET.test(x.t)) && !NOT_NEWS.test(x.s))
   .sort((a, b) => b.p.localeCompare(a.p));
 for (const x of all) {
   if (Date.parse(x.p) < since || Date.parse(x.p) > Date.now() + 36e5) continue;
