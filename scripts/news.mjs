@@ -1,0 +1,101 @@
+// 구글 뉴스(RSS) → news.json (공인중개사가 볼 부동산 뉴스·중개업계 뉴스)
+// 키가 필요 없어요. 실행: node scripts/news.mjs
+// 구글 뉴스가 응답하지 않으면 기존 news.json을 그대로 두고 조용히 끝나요.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+
+const RSS = process.env.NEWS_RSS_URL || 'https://news.google.com/rss/search';
+const OUT = new URL('../news.json', import.meta.url);
+
+// ── 탭 0: 부동산 정책·시장 / 탭 1: 중개업계 ──
+const QUERIES = [
+  // 정책·시장
+  '부동산 대책', '부동산 정책', '주택 공급 대책', '주택담보대출 규제', '아파트값', '집값 전망',
+  '전셋값', '토지거래허가구역', '국토교통부 주택', '부동산 세제', '청약 제도', '재건축 규제',
+  // 중개업계
+  '공인중개사', '중개사무소', '중개보수', '중개수수료', '공인중개사협회', '공인중개사법',
+  '공인중개사 시험', '전세사기 중개사', '부동산 중개', '중개업소', '프롭테크 중개',
+];
+// 기사 제목으로 탭을 정해요
+const BROKER = /중개|공인중개|법정단체|부동산\s?플랫폼|프롭테크|허위매물|부동산\s?광고/;
+const MARKET = /부동산|아파트|주택|집값|전세|월세|매매|분양|청약|재건축|재개발|대출|DSR|LTV|토지거래|입주|임대주택|주택공급|종부세|양도세|취득세|보유세|재산세|공시가|부동산원|국토부|국토교통부|LH|정비사업/;
+// 뉴스가 아닌 곳(블로그 등)과 광고성 기사는 빼요
+const NOT_NEWS = /브런치|프리미엄콘텐츠|^Daum$|블로그|티스토리|YouTube|유튜브|카페|네이버\s?밴드|Vietnam/i;
+const SKIP_TITLE = /\[?(포토|사진|부고|인사|동정|말말말)\]|모집\s?공고|합격자 발표 명단/;
+// 지회 성금·봉사·송년회 같은 미담 기사는 빼요 (중개 실무와 거리가 멀어서)
+const SKIP_CHARITY = /성금|기탁|후원|나눔|봉사|송년|연탄|이웃돕기|이웃사랑|생필품|온정|김장/;
+const KEEP_DAYS = 30;            // 이보다 오래된 기사는 빼요
+const KEEP_MAX = [140, 100];     // 탭별로 남기는 최대 기사 수 (정책·시장, 중개업계)
+
+const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim();
+const tag = (xml, t) => { const m = xml.match(new RegExp(`<${t}(?:\\s[^>]*)?>([\\s\\S]*?)</${t}>`)); return m ? decode(m[1]) : ''; };
+const norm = t => t.replace(/[^가-힣a-zA-Z0-9]/g, '').slice(0, 24);
+// 같은 소식을 여러 언론사가 쓴 기사 묶기
+const grams = t => { const s = t.replace(/\[[^\]]*\]/g, '').replace(/[^가-힣a-zA-Z0-9]/g, ''); const g = new Set(); for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2)); return g; };
+const quoted = t => (t.match(/['‘"“]([^'’"”]{4,})['’"”]/g) || []).map(q => q.slice(1, -1).replace(/\s/g, ''));
+function sameStory(a, b) {
+  if (Math.abs(Date.parse(a.p) - Date.parse(b.p)) > 3 * 864e5) return false;
+  const qa = quoted(a.t), qb = quoted(b.t);
+  if (qa.some(q => qb.includes(q))) return true;
+  const ga = grams(a.t), gb = grams(b.t); let n = 0;
+  for (const v of ga) if (gb.has(v)) n++;
+  return n / Math.max(1, Math.min(ga.size, gb.size)) >= 0.5;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function search(q) {
+  const qs = new URLSearchParams({ q: `${q} when:7d`, hl: 'ko', gl: 'KR', ceid: 'KR:ko' });
+  for (let t = 1; t <= 3; t++) {
+    try {
+      const r = await fetch(`${RSS}?${qs}`, { headers: { 'User-Agent': 'Mozilla/5.0 (news-bot)' } });
+      const xml = await r.text();
+      if (r.ok && xml.includes('<rss')) return xml.split('<item>').slice(1);
+      throw new Error(`HTTP ${r.status}`);
+    } catch (e) {
+      if (t === 3) { console.log(`::warning::'${q}' 검색 실패: ${e.message}`); return null; }
+      await sleep(2000 * t);
+    }
+  }
+}
+
+let old = [];
+if (existsSync(OUT)) { try { old = JSON.parse(readFileSync(OUT, 'utf8')).items || []; } catch {} }
+
+const found = [];
+let ok = 0;
+for (const q of QUERIES) {
+  const items = await search(q);
+  if (items) ok++;
+  for (const it of items || []) {
+    const s = tag(it, 'source');
+    let t = tag(it, 'title');
+    if (s && t.endsWith(' - ' + s)) t = t.slice(0, -(s.length + 3)).trim();
+    const u = tag(it, 'link');
+    const p = new Date(tag(it, 'pubDate'));
+    if (!t || !/^https?:\/\//.test(u) || isNaN(p) || NOT_NEWS.test(s) || SKIP_TITLE.test(t) || SKIP_CHARITY.test(t)) continue;
+    const c = BROKER.test(t) ? 1 : MARKET.test(t) ? 0 : -1;
+    if (c < 0) continue;
+    found.push({ t, u, s, p: p.toISOString(), c });
+  }
+  await sleep(800);
+}
+
+if (ok === 0) { console.log('::warning::구글 뉴스를 하나도 받지 못해서 기존 news.json을 그대로 둡니다.'); process.exit(0); }
+
+const since = Date.now() - KEEP_DAYS * 864e5;
+const seenU = new Set(), seenT = new Set(), items = [], cnt = [0, 0];
+const all = [...found, ...old].map(x => ({ ...x, c: x.c ?? (BROKER.test(x.t) ? 1 : 0) }))
+  .sort((a, b) => b.p.localeCompare(a.p));
+for (const x of all) {
+  if (Date.parse(x.p) < since || Date.parse(x.p) > Date.now() + 36e5) continue;
+  const nt = norm(x.t);
+  if (seenU.has(x.u) || seenT.has(nt) || items.some(k => sameStory(k, x))) continue;
+  seenU.add(x.u); seenT.add(nt);
+  if (cnt[x.c] >= KEEP_MAX[x.c]) continue;
+  cnt[x.c]++; items.push(x);
+}
+
+writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), items }));
+console.log(`뉴스 ${items.length}건 저장 (정책·시장 ${cnt[0]}, 중개업계 ${cnt[1]} / 이번에 찾은 기사 ${found.length}건)`);
