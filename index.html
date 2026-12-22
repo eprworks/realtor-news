@@ -39,8 +39,13 @@ h1 em{font-style:normal;color:#5fe0c6}
 .stat b{font-size:24px;letter-spacing:-.02em}.stat b span{font-size:14px;font-weight:600;margin-left:2px}
 .src{font-size:13px;opacity:.8;margin:12px 0 0}
 main.wrap{padding:20px 16px 40px}
-.region{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 6px;margin-bottom:12px}
-.region h2{font-size:15px;margin:0 2px 8px}
+.region{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 12px;margin-bottom:12px}
+.region[open]{padding-bottom:6px}
+.region summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 2px;cursor:pointer;list-style:none;font-size:15px;font-weight:700}
+.region summary::-webkit-details-marker{display:none}
+.region summary b{margin-left:auto;color:var(--acc2)}
+.region summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.region[open] summary::after{margin-top:4px;transform:rotate(225deg)}
 .region .chips{gap:6px;margin-bottom:6px}
 .region .chip{padding:6px 11px}
 .chip i{font-style:normal;font-size:12px;opacity:.7;margin-left:3px}
@@ -91,11 +96,11 @@ footer p{margin:0 0 6px}
   </div>
 </header>
 <main class="wrap">
-  <section class="region" aria-labelledby="rgh">
-    <h2 id="rgh">어느 지역 뉴스를 볼까요?</h2>
+  <details class="region" id="rgbox" open>
+    <summary><span>어느 지역 뉴스를 볼까요?</span><b id="rgnow">전국</b></summary>
     <div class="chips" id="regions"></div>
     <div class="chips" id="gus" hidden></div>
-  </section>
+  </details>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="chips" id="chips"></div>
   <input id="q" type="search" placeholder="키워드 검색 (예: 중개보수, 토지거래허가, DSR)" aria-label="뉴스 검색">
@@ -162,6 +167,7 @@ function renderRegion(){
   if(st.r)for(const x of NEWS)for(const v of x.g)if(v.startsWith(st.r+' ')){const n=v.slice(st.r.length+1);m.set(n,(m.get(n)||0)+1)}
   $('gus').hidden=!m.size;
   $('gus').innerHTML=m.size?chip('',st.r+' 전체',NEWS.filter(x=>x.r.includes(st.r)).length,!st.g,1)+[...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(([n,c])=>chip(n,n,c,st.g===n,1)).join(''):'';
+  $('rgnow').textContent=place()||'전국';
   $('hl').textContent=st.r?`${place()} 공인중개사가 보는`:'공인중개사가 보는';
   const P=inRegion(),d1=Date.now()-864e5,wk=Date.now()-7*864e5;
   $('stats').innerHTML=[['최근 24시간',P.filter(x=>Date.parse(x.p)>d1).length],['정책·시장 (7일)',P.filter(x=>!x.c&&Date.parse(x.p)>wk).length],['중개업계 (7일)',P.filter(x=>x.c&&Date.parse(x.p)>wk).length]].map(([l,v])=>`<div class="stat"><small>${l}</small><b>${v}<span>건</span></b></div>`).join('');
@@ -194,6 +200,9 @@ function render(){
   if($('more'))$('more').onclick=()=>{st.shown+=20;render()};
 }
 
+// 지역 고르기 접었다 펴기: 접어 둔 상태도 이 기기에 기억해요
+try{if(localStorage.getItem('regionFold')==='1')$('rgbox').open=false}catch(e){}
+$('rgbox').ontoggle=()=>{try{localStorage.setItem('regionFold',$('rgbox').open?'':'1')}catch(e){}};
 $('regions').onclick=e=>{const b=e.target.closest('.chip');if(b)pick(b.dataset.v,'')};
 $('gus').onclick=e=>{const b=e.target.closest('.chip');if(b)pick(st.r,b.dataset.v)};
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;st.tab=+b.dataset.t;st.kw=-1;st.shown=20;renderChips();render()};
