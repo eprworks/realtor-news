@@ -57,6 +57,15 @@ function sameStory(a, b) {
   for (const v of ga) if (gb.has(v)) n++;
   return n / Math.max(1, Math.min(ga.size, gb.size)) >= 0.5;
 }
+// 기사 번호: 골라 담은 기사 주소(?pick=)에 써요. index.html의 idOf와 같은 계산이에요
+const idOf = u => { let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+// 겹치는 기사는 하나만 남기고, 같이 보도한 언론사(m)와 예전에 보여 준 기사 번호(k)를 적어 둬요
+function merge(keep, x) {
+  const m = new Set([...(keep.m || []), x.s, ...(x.m || [])]); m.delete(keep.s); m.delete('');
+  if (m.size) keep.m = [...m];
+  const k = new Set([...(keep.k || []), ...(x.k || []), ...(x.old ? [idOf(x.u)] : [])]); k.delete(idOf(keep.u));
+  if (k.size) keep.k = [...k];
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function search(q) {
@@ -99,15 +108,16 @@ for (const q of QUERIES) {
 if (ok === 0) { console.log('::warning::구글 뉴스를 하나도 받지 못해서 기존 news.json을 그대로 둡니다.'); process.exit(0); }
 
 const since = Date.now() - KEEP_DAYS * 864e5;
-const seenU = new Set(), seenT = new Set(), items = [], cnt = [0, 0], cntR = {};
-const all = [...found, ...old].map(x => ({ ...x, c: isBroker(x.t) ? 1 : 0, ...regionsOf(x.t) }))
+const seenU = new Map(), seenT = new Map(), items = [], cnt = [0, 0], cntR = {};
+const all = [...found, ...old.map(x => ({ ...x, old: true }))].map(x => ({ ...x, c: isBroker(x.t) ? 1 : 0, ...regionsOf(x.t) }))
   .filter(x => !SKIP_CHARITY.test(x.t) && (x.c || (MARKET.test(x.t) && !SKIP_ACCIDENT.test(x.t))) && !NOT_NEWS.test(x.s))
   .sort((a, b) => b.p.localeCompare(a.p));
 for (const x of all) {
   if (Date.parse(x.p) < since || Date.parse(x.p) > Date.now() + 36e5) continue;
   const nt = norm(x.t);
-  if (seenU.has(x.u) || seenT.has(nt) || items.some(k => sameStory(k, x))) continue;
-  seenU.add(x.u); seenT.add(nt);
+  const same = seenU.get(x.u) || seenT.get(nt) || items.find(k => sameStory(k, x));
+  if (same) { merge(same, x); continue; }
+  seenU.set(x.u, x); seenT.set(nt, x);
   if (x.r.length) {
     const has = n => (cntR[n] ||= [0, 0]);
     if (x.r.every(n => has(n)[x.c] >= (n === '서울' ? KEEP_SEOUL : KEEP_REGION)[x.c])) continue;
@@ -119,6 +129,6 @@ for (const x of all) {
   items.push(x);
 }
 
-writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), items }));
+writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), items: items.map(({ old, ...x }) => x) }));
 console.log(`뉴스 ${items.length}건 저장 (전국: 정책·시장 ${cnt[0]}, 중개업계 ${cnt[1]} / 이번에 찾은 기사 ${found.length}건)`);
 console.log('지역별 [정책·시장, 중개업계]', JSON.stringify(cntR));

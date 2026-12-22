@@ -65,7 +65,35 @@ main.wrap{padding:20px 16px 40px}
 input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;min-height:44px;width:100%;margin-bottom:6px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .day{font-size:14px;font-weight:700;color:var(--mute);margin:18px 2px 8px}
-.nitem{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;text-decoration:none;color:inherit}
+.nitem{display:flex;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px}
+.nitem a{flex:1;padding:14px 0 14px 16px;text-decoration:none;color:inherit}
+.add{flex:none;border:0;background:none;width:52px;min-height:52px;display:grid;place-items:center;cursor:pointer;border-radius:16px}
+.add span{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1;color:var(--mute)}
+.add[aria-pressed=true] span{background:var(--acc);border-color:var(--acc);color:#fff}
+.nitem.on{border-color:var(--acc)}
+.top3{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px 4px;margin-bottom:12px}
+.top3 h2{font-size:15px;margin:0 0 4px}
+.top3 ol{list-style:none;margin:0;padding:0;counter-reset:n}
+.top3 li{counter-increment:n;border-top:1px solid var(--line)}
+.top3 li:first-child{border-top:0}
+.top3 a{display:grid;grid-template-columns:22px 1fr;padding:9px 0;text-decoration:none;color:inherit;font-weight:700;line-height:1.4;word-break:keep-all}
+.top3 a::before{content:counter(n);color:var(--acc2)}
+.top3 a small{grid-column:2;font-weight:500;font-size:13px;color:var(--mute)}
+.top3 a:hover{color:var(--acc2)}
+.picked{background:var(--soft);border-radius:16px;padding:14px 16px;margin-bottom:4px}
+.picked b{display:block}.picked a{color:var(--acc2);font-weight:700}
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;align-items:center;width:min(460px,calc(100% - 24px));background:#14284a;color:#fff;border-radius:16px;padding:8px 8px 8px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+.bar span{flex:1;font-weight:700;font-size:15px}
+.btn{border:0;border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer;background:var(--acc);color:#fff}
+.btn.sub{background:rgba(127,140,165,.22);color:inherit}
+body.has{padding-bottom:84px}
+dialog{border:0;border-radius:18px;padding:18px;width:min(520px,calc(100% - 24px));background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(8,14,26,.55)}
+dialog h2{font-size:18px;margin:0 0 12px}
+dialog label{display:block;font-size:14px;font-weight:700;margin-bottom:10px}
+dialog label input{margin:4px 0 0;font-weight:400}
+dialog textarea{display:block;width:100%;height:230px;margin-top:4px;resize:vertical;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:400 15px/1.5 inherit;font-family:inherit}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts .btn{flex:1}
 .nitem:hover{border-color:var(--acc)}
 .nitem b{display:block;font-size:17px;line-height:1.4;font-weight:700;word-break:keep-all}
 .nitem small{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px;color:var(--mute)}
@@ -77,7 +105,7 @@ input{background:var(--card);border:1px solid var(--line);border-radius:10px;pad
 .empty{text-align:center;color:var(--mute);padding:40px 0}
 footer{border-top:1px solid var(--line);padding:20px 0 40px;font-size:13px;color:var(--mute)}
 footer p{margin:0 0 6px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast{position:fixed;z-index:4;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 @media(max-width:560px){.stat b{font-size:20px}.tab{font-size:14px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -101,6 +129,7 @@ footer p{margin:0 0 6px}
     <div class="chips" id="regions"></div>
     <div class="chips" id="gus" hidden></div>
   </details>
+  <div id="top3"></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="chips" id="chips"></div>
   <input id="q" type="search" placeholder="키워드 검색 (예: 중개보수, 토지거래허가, DSR)" aria-label="뉴스 검색">
@@ -111,9 +140,17 @@ footer p{margin:0 0 6px}
     <p id="asof"></p>
     <p>· 구글 뉴스에서 부동산 정책·시장 기사와 공인중개사·중개업 관련 기사를 모았어요. 같은 소식은 하나만 보여 주고, 최근 30일 기사만 남겨요.</p>
     <p>· 지역은 기사 제목에 나온 지명으로 나눠요. 제목에 지명이 없는 기사는 전국에서만 보여요. 고른 지역은 이 기기에 기억해 둬요.</p>
+    <p>· 핵심 소식은 비슷한 기사를 쓴 언론사가 많은 순서로 자동으로 골라요. 수상·협약·수주 같은 홍보성 소식은 빼요.</p>
     <p>· 기사를 누르면 언론사 원문으로 이동해요. 기사의 저작권은 각 언론사에 있어요.</p>
   </div>
 </footer>
+<div class="bar" id="bar" hidden><span id="barn"></span><button type="button" class="btn sub" id="clr">비우기</button><button type="button" class="btn" id="mk">문구 만들기</button></div>
+<dialog id="dlg" aria-labelledby="dlgh">
+  <h2 id="dlgh">고객에게 보낼 문구</h2>
+  <label>중개사무소 이름<input id="office" maxlength="30" autocomplete="organization" placeholder="예: 우리동네부동산"></label>
+  <label>문구 (고쳐 써도 돼요)<textarea id="msg"></textarea></label>
+  <div class="acts"><button type="button" class="btn sub" id="cls">닫기</button><button type="button" class="btn sub" id="snd">공유</button><button type="button" class="btn" id="cpy">복사</button></div>
+</dialog>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -171,6 +208,7 @@ function renderRegion(){
   $('hl').textContent=st.r?`${place()} 공인중개사가 보는`:'공인중개사가 보는';
   const P=inRegion(),d1=Date.now()-864e5,wk=Date.now()-7*864e5;
   $('stats').innerHTML=[['최근 24시간',P.filter(x=>Date.parse(x.p)>d1).length],['정책·시장 (7일)',P.filter(x=>!x.c&&Date.parse(x.p)>wk).length],['중개업계 (7일)',P.filter(x=>x.c&&Date.parse(x.p)>wk).length]].map(([l,v])=>`<div class="stat"><small>${l}</small><b>${v}<span>건</span></b></div>`).join('');
+  renderTop();
   $('tabs').innerHTML=['전체',...TABS].map((t,i)=>{const c=i?P.filter(x=>x.c===i-1).length:P.length;return `<button type="button" class="tab" role="tab" data-t="${i-1}" aria-selected="${i-1===st.tab}">${t}<small>${c}건</small></button>`}).join('');
 }
 function pick(r,g){
@@ -184,6 +222,64 @@ function renderChips(){
   const pool=inRegion().filter(x=>x.c===st.tab);
   $('chips').innerHTML=KW[st.tab].map(([n,re],i)=>{const c=pool.filter(x=>re.test(x.t)).length;return c?`<button type="button" class="chip" data-k="${i}" aria-pressed="${st.kw===i}">${n} ${c}</button>`:''}).join('');
 }
+// 기사 번호 — scripts/news.mjs의 idOf와 같은 계산이에요
+const idOf=u=>{let h=0x811c9dc5;for(let i=0;i<u.length;i++)h=Math.imul(h^u.charCodeAt(i),0x01000193);return (h>>>0).toString(36)};
+
+// 핵심 소식: 비슷한 기사를 쓴 언론사가 많은 순서로 3개
+const PROMO=/수상|최우수|대상'|맞손|업무협약|MOU|수주|성료|개최|표창|기부|경진대회|1위/;
+const press=x=>1+(x.m||[]).length;
+const grams=t=>{const s=t.replace(/[^가-힣a-zA-Z0-9]/g,''),g=new Set();for(let i=0;i<s.length-1;i++)g.add(s.slice(i,i+2));return g};
+function alike(a,b){
+  const na=a.match(/\d[\d,.]{2,}/g)||[],nb=b.match(/\d[\d,.]{2,}/g)||[];if(na.some(n=>nb.includes(n)))return true;
+  const A=grams(a),B=grams(b);let n=0;for(const v of A)if(B.has(v))n++;return n/Math.max(1,Math.min(A.size,B.size))>=.3;
+}
+function topOf(hours){
+  // 전국 화면에서는 한 지역 소식보다 전국 소식을 앞에 둬요
+  const score=x=>press(x)*(!st.r&&x.r.length?.4:1),out=[];
+  for(const x of inRegion().filter(x=>press(x)>1&&!PROMO.test(x.t)&&Date.now()-Date.parse(x.p)<hours*36e5).sort((a,b)=>score(b)-score(a))){
+    if(!out.some(o=>alike(o.t,x.t)))out.push(x);if(out.length===3)break;
+  }
+  return out;
+}
+function renderTop(){
+  let L=topOf(24),h='오늘의 핵심 소식';
+  if(L.length<3){L=topOf(72);h='최근 3일 핵심 소식'}
+  $('top3').innerHTML=L.length?`<section class="top3" aria-label="${h}"><h2>${st.r?esc(place())+' · ':''}${h}</h2><ol>${L.map(x=>`<li><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.t)}<small>${esc(x.s)} · 언론사 ${press(x)}곳이 비슷한 보도</small></a></li>`).join('')}</ol></section>`:'';
+}
+
+// 고객에게 보낼 기사 담기
+const MAX=10,cart=new Map();
+function renderBar(){$('bar').hidden=!cart.size;document.body.classList.toggle('has',!!cart.size);$('barn').textContent=`${cart.size}건 담음`}
+function makeMsg(){
+  const o=$('office').value.trim(),u=new URL(location.pathname,location.href);u.searchParams.set('pick',[...cart.keys()].join('.'));
+  $('msg').value=`${o?`[${o}] `:''}${st.r?place()+' ':''}부동산 소식\n\n${[...cart.values()].map((x,i)=>`${i+1}. ${x.t} (${x.s})`).join('\n')}\n\n▶ 기사 보기\n${u.href}`;
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.add');if(!b)return;const id=b.dataset.id;
+  if(cart.has(id))cart.delete(id);
+  else if(cart.size>=MAX)return toast(`한 번에 ${MAX}건까지 담을 수 있어요`);
+  else cart.set(id,NEWS.find(x=>idOf(x.u)===id));
+  const on=cart.has(id);b.setAttribute('aria-pressed',on);b.firstChild.textContent=on?'✓':'+';b.parentNode.classList.toggle('on',on);renderBar();
+});
+$('clr').onclick=()=>{cart.clear();renderBar();render()};
+$('mk').onclick=()=>{try{$('office').value=localStorage.getItem('office')||''}catch(e){}makeMsg();$('snd').hidden=!navigator.share;$('dlg').showModal()};
+$('office').oninput=()=>{try{localStorage.setItem('office',$('office').value.trim())}catch(e){}makeMsg()};
+$('cls').onclick=()=>$('dlg').close();
+$('cpy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('msg').value)}catch(e){$('msg').select();if(!document.execCommand('copy'))return}
+  $('dlg').close();toast('복사했어요. 카톡에 붙여 넣으세요');
+};
+$('snd').onclick=async()=>{try{await navigator.share({text:$('msg').value});$('dlg').close()}catch(e){}};
+
+// 받은 사람이 여는 화면(?pick=): 골라 담은 기사만 보여 줘요
+function showPicked(ids){
+  const L=ids.map(i=>NEWS.find(x=>idOf(x.u)===i||(x.k||[]).includes(i))).filter((x,i,a)=>x&&a.indexOf(x)===i);
+  for(const i of ['rgbox','top3','tabs','chips','q','stats'])$(i).hidden=true;
+  $('hl').textContent='골라서 보내 드리는';
+  $('list').innerHTML=`<div class="picked"><b>${L.length?`골라 담은 기사 ${L.length}건이에요.`:'보관 기간이 지나 볼 수 없는 기사예요.'}</b><a href="${esc(location.pathname)}">다른 부동산 뉴스도 보기</a></div>`+L.map(x=>`<div class="day">${dayLabel(x.p)}</div>${card(x,false)}`).join('');
+}
+const card=(x,add)=>{const id=idOf(x.u),on=cart.has(id);return `<div class="nitem${on?' on':''}"><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b><small><span class="ntag t${x.c}">${x.c?'중개업계':'정책·시장'}</span>${rgOf(x)}${kwOf(x).slice(0,2).map(n=>`<span class="kw">${esc(n)}</span>`).join('')}<span>${esc(x.s)} · ${ago(x.p)}</span></small></a>${add?`<button type="button" class="add" data-id="${id}" aria-pressed="${on}" aria-label="고객에게 보낼 기사로 담기" title="고객에게 보낼 기사로 담기"><span>${on?'✓':'+'}</span></button>`:'<i style="width:16px"></i>'}</div>`};
+
 function render(){
   [...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',+b.dataset.t===st.tab));
   [...$('chips').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===st.kw));
@@ -193,7 +289,7 @@ function render(){
   let h='',last='';
   for(const x of L.slice(0,st.shown)){
     const k=dayKey(x.p);if(k!==last){h+=`<div class="day">${dayLabel(x.p)}</div>`;last=k}
-    h+=`<a class="nitem" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b><small><span class="ntag t${x.c}">${x.c?'중개업계':'정책·시장'}</span>${rgOf(x)}${kwOf(x).slice(0,2).map(n=>`<span class="kw">${esc(n)}</span>`).join('')}<span>${esc(x.s)} · ${ago(x.p)}</span></small></a>`;
+    h+=card(x,true);
   }
   if(L.length>st.shown)h+=`<button type="button" class="more" id="more">기사 더보기 (${L.length-st.shown}건 남음)</button>`;
   $('list').innerHTML=h;
@@ -210,10 +306,12 @@ $('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=+b
 $('q').oninput=e=>{st.q=e.target.value;st.shown=20;render()};
 
 fetch('news.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{items:[]}).then(n=>{
-  NEWS=(n.items||[]).filter(x=>/^https?:\/\//.test(x.u)).map(x=>({...x,c:x.c?1:0,r:x.r||[],g:x.g||[]})).sort((a,b)=>b.p.localeCompare(a.p));
+  NEWS=(n.items||[]).filter(x=>/^https?:\/\//.test(x.u)).map(x=>({...x,c:x.c?1:0,r:x.r||[],g:x.g||[],s:String(x.s||'').replace(/^https?:\/\/(www\.)?|\/+$/g,'')})).sort((a,b)=>b.p.localeCompare(a.p));
   // 주소 끝에 #broker 를 붙이면 중개업계 탭으로 바로 열려요
   if(location.hash==='#broker')st.tab=1;else if(location.hash==='#market')st.tab=0;
   if(n.updated)$('asof').textContent='마지막 갱신 '+new Date(n.updated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+  const ids=(new URLSearchParams(location.search).get('pick')||'').split('.').filter(Boolean).slice(0,MAX);
+  if(ids.length)return showPicked(ids);
   loadRegion();renderRegion();renderChips();render();
 }).catch(()=>{$('list').innerHTML='<p class="empty">뉴스를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>'});
 }

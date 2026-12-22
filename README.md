@@ -6,3 +6,5 @@
 - 검색어·분류: scripts/news.mjs 위쪽
 - 지역 이름·지역별 검색어: scripts/regions.mjs (확인: node --test scripts/regions.test.mjs)
 - 지역으로 바로 열기: 주소 끝에 `?region=gyeonggi` 또는 `?region=gyeonggi&city=화성시`
+- 핵심 소식: 비슷한 기사를 쓴 언론사 수(news.json의 m)로 골라요. 빼는 낱말은 index.html의 PROMO
+- 고객에게 보내기: 기사 옆 + 를 눌러 담고 문구 만들기 → 받은 사람은 `?pick=` 주소로 담은 기사만 봐요
