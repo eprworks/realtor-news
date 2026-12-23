@@ -105,6 +105,7 @@ dialog textarea{display:block;width:100%;height:230px;margin-top:4px;resize:vert
 .empty{text-align:center;color:var(--mute);padding:40px 0}
 footer{border-top:1px solid var(--line);padding:20px 0 40px;font-size:13px;color:var(--mute)}
 footer p{margin:0 0 6px}
+footer .copy{margin-top:16px;text-align:center;font-weight:700;color:var(--ink)}
 #toast{position:fixed;z-index:4;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 @media(max-width:560px){.stat b{font-size:20px}.tab{font-size:14px}}
@@ -142,6 +143,7 @@ footer p{margin:0 0 6px}
     <p>· 지역은 기사 제목에 나온 지명으로 나눠요. 제목에 지명이 없는 기사는 전국에서만 보여요. 고른 지역은 이 기기에 기억해 둬요.</p>
     <p>· 핵심 소식은 비슷한 기사를 쓴 언론사가 많은 순서로 자동으로 골라요. 수상·협약·수주 같은 홍보성 소식은 빼요.</p>
     <p>· 기사를 누르면 <span id="srcl">언론사 원문</span>으로 이동해요. 기사의 저작권은 각 언론사에 있어요.</p>
+    <p class="copy">ⓒ 담백한경제이프로 ALL RIGHTS RESERVED.</p>
   </div>
 </footer>
 <div class="bar" id="bar" hidden><span id="barn"></span><button type="button" class="btn sub" id="clr">비우기</button><button type="button" class="btn" id="mk">문구 만들기</button></div>
@@ -252,7 +254,7 @@ const MAX=10,cart=new Map();
 function renderBar(){$('bar').hidden=!cart.size;document.body.classList.toggle('has',!!cart.size);$('barn').textContent=`${cart.size}건 담음`}
 function makeMsg(){
   const o=$('office').value.trim(),u=new URL(location.pathname,location.href);u.searchParams.set('pick',[...cart.keys()].join('.'));
-  $('msg').value=`${o?`[${o}] `:''}${st.r?place()+' ':''}부동산 소식\n\n${[...cart.values()].map((x,i)=>`${i+1}. ${x.t} (${x.s})`).join('\n')}\n\n▶ 기사 보기\n${u.href}`;
+  $('msg').value=`${o?`[${o}] `:''}${st.r?place()+' ':''}부동산 소식\n\n${[...cart.values()].map((x,i)=>`${i+1}. ${x.t} (${x.s})`).join('\n')}\n\n▶ 기사 보기\n${u.href}\n\nⓒ 담백한경제이프로 ALL RIGHTS RESERVED.`;
 }
 $('list').addEventListener('change',e=>{
   const b=e.target.closest('.add input');if(!b)return;const id=b.dataset.id;
