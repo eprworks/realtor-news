@@ -66,10 +66,9 @@ input{background:var(--card);border:1px solid var(--line);border-radius:10px;pad
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .day{font-size:14px;font-weight:700;color:var(--mute);margin:18px 2px 8px}
 .nitem{display:flex;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px}
-.nitem a{flex:1;padding:14px 0 14px 16px;text-decoration:none;color:inherit}
-.add{flex:none;border:0;background:none;width:52px;min-height:52px;display:grid;place-items:center;cursor:pointer;border-radius:16px}
-.add span{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1;color:var(--mute)}
-.add[aria-pressed=true] span{background:var(--acc);border-color:var(--acc);color:#fff}
+.nitem a{flex:1;padding:14px 16px 14px 0;text-decoration:none;color:inherit}
+.add{flex:none;align-self:stretch;width:50px;display:flex;justify-content:center;padding-top:15px;cursor:pointer}
+.add input{width:22px;height:22px;min-height:0;margin:0;padding:0;accent-color:var(--acc);cursor:pointer}
 .nitem.on{border-color:var(--acc)}
 .top3{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px 4px;margin-bottom:12px}
 .top3 h2{font-size:15px;margin:0 0 4px}
@@ -81,6 +80,7 @@ input{background:var(--card);border:1px solid var(--line);border-radius:10px;pad
 .top3 a small{grid-column:2;font-weight:500;font-size:13px;color:var(--mute)}
 .top3 a:hover{color:var(--acc2)}
 .picked{background:var(--soft);border-radius:16px;padding:14px 16px;margin-bottom:4px}
+.nitem.solo a{padding-left:16px}
 .picked b{display:block}.picked a{color:var(--acc2);font-weight:700}
 .bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;align-items:center;width:min(460px,calc(100% - 24px));background:#14284a;color:#fff;border-radius:16px;padding:8px 8px 8px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
 .bar span{flex:1;font-weight:700;font-size:15px}
@@ -254,12 +254,12 @@ function makeMsg(){
   const o=$('office').value.trim(),u=new URL(location.pathname,location.href);u.searchParams.set('pick',[...cart.keys()].join('.'));
   $('msg').value=`${o?`[${o}] `:''}${st.r?place()+' ':''}부동산 소식\n\n${[...cart.values()].map((x,i)=>`${i+1}. ${x.t} (${x.s})`).join('\n')}\n\n▶ 기사 보기\n${u.href}`;
 }
-$('list').addEventListener('click',e=>{
-  const b=e.target.closest('.add');if(!b)return;const id=b.dataset.id;
-  if(cart.has(id))cart.delete(id);
-  else if(cart.size>=MAX)return toast(`한 번에 ${MAX}건까지 담을 수 있어요`);
+$('list').addEventListener('change',e=>{
+  const b=e.target.closest('.add input');if(!b)return;const id=b.dataset.id;
+  if(!b.checked)cart.delete(id);
+  else if(cart.size>=MAX){b.checked=false;return toast(`한 번에 ${MAX}건까지 담을 수 있어요`)}
   else cart.set(id,NEWS.find(x=>idOf(x.u)===id));
-  const on=cart.has(id);b.setAttribute('aria-pressed',on);b.firstChild.textContent=on?'✓':'+';b.parentNode.classList.toggle('on',on);renderBar();
+  b.closest('.nitem').classList.toggle('on',b.checked);renderBar();
 });
 $('clr').onclick=()=>{cart.clear();renderBar();render()};
 $('mk').onclick=()=>{try{$('office').value=localStorage.getItem('office')||''}catch(e){}makeMsg();$('snd').hidden=!navigator.share;$('dlg').showModal()};
@@ -278,7 +278,7 @@ function showPicked(ids){
   $('hl').textContent='골라서 보내 드리는';
   $('list').innerHTML=`<div class="picked"><b>${L.length?`골라 담은 기사 ${L.length}건이에요.`:'보관 기간이 지나 볼 수 없는 기사예요.'}</b><a href="${esc(location.pathname)}">다른 부동산 뉴스도 보기</a></div>`+L.map(x=>`<div class="day">${dayLabel(x.p)}</div>${card(x,false)}`).join('');
 }
-const card=(x,add)=>{const id=idOf(x.u),on=cart.has(id);return `<div class="nitem${on?' on':''}"><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b><small><span class="ntag t${x.c}">${x.c?'중개업계':'정책·시장'}</span>${rgOf(x)}${kwOf(x).slice(0,2).map(n=>`<span class="kw">${esc(n)}</span>`).join('')}<span>${esc(x.s)} · ${ago(x.p)}</span></small></a>${add?`<button type="button" class="add" data-id="${id}" aria-pressed="${on}" aria-label="고객에게 보낼 기사로 담기" title="고객에게 보낼 기사로 담기"><span>${on?'✓':'+'}</span></button>`:'<i style="width:16px"></i>'}</div>`};
+const card=(x,add)=>{const id=idOf(x.u),on=cart.has(id);return `<div class="nitem${on?' on':''}${add?'':' solo'}">${add?`<label class="add" title="고객에게 보낼 기사로 담기"><input type="checkbox" data-id="${id}"${on?' checked':''} aria-label="고객에게 보낼 기사로 담기: ${esc(x.t)}"></label>`:''}<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b><small><span class="ntag t${x.c}">${x.c?'중개업계':'정책·시장'}</span>${rgOf(x)}${kwOf(x).slice(0,2).map(n=>`<span class="kw">${esc(n)}</span>`).join('')}<span>${esc(x.s)} · ${ago(x.p)}</span></small></a></div>`};
 
 function render(){
   [...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',+b.dataset.t===st.tab));
