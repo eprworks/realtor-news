@@ -27,8 +27,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: 뉴스 받아오기 (구글 뉴스)
+      - name: 뉴스 받아오기 (네이버 뉴스, 키가 없으면 구글 뉴스)
         run: node scripts/news.mjs
+        env:
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
         continue-on-error: true
       - name: 받은 뉴스 저장
         run: |

@@ -1,7 +1,8 @@
-// 구글 뉴스(RSS) → news.json (공인중개사가 볼 부동산 뉴스·중개업계 뉴스)
-// 키가 필요 없어요. 실행: node scripts/news.mjs
-// 구글 뉴스가 응답하지 않으면 기존 news.json을 그대로 두고 조용히 끝나요.
+// 네이버 뉴스 → news.json (공인중개사가 볼 부동산 뉴스·중개업계 뉴스)
+// 네이버 키(scripts/naver.mjs)가 없으면 구글 뉴스에서 가져와요. 실행: node scripts/news.mjs
+// 뉴스가 하나도 오지 않으면 기존 news.json을 그대로 두고 조용히 끝나요.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { hasNaver, isNaver, searchNaver, expand } from './naver.mjs';
 import { regionsOf, REGION_QUERIES } from './regions.mjs';   // 지역 이름·지역별 검색어
 
 const RSS = process.env.NEWS_RSS_URL || 'https://news.google.com/rss/search';
@@ -83,12 +84,34 @@ async function search(q) {
   }
 }
 
-let old = [];
-if (existsSync(OUT)) { try { old = JSON.parse(readFileSync(OUT, 'utf8')).items || []; } catch {} }
+let old = [], oldSrc = '';
+if (existsSync(OUT)) { try { const o = JSON.parse(readFileSync(OUT, 'utf8')); old = o.items || []; oldSrc = o.src || ''; } catch {} }
 
 const found = [];
 let ok = 0;
-for (const q of QUERIES) {
+function add(t, u, s, p) {
+  if (!t || !/^https?:\/\//.test(u) || isNaN(p) || NOT_NEWS.test(s) || SKIP_TITLE.test(t) || SKIP_CHARITY.test(t)) return;
+  const c = isBroker(t) ? 1 : MARKET.test(t) ? 0 : -1;
+  if (c >= 0) found.push({ t, u, s, p: p.toISOString(), c });
+}
+
+let naver = hasNaver;
+if (naver) {
+  try {
+    const national = QUERIES.length - REGION_QUERIES.length;
+    for (const [i, q0] of QUERIES.entries()) for (const q of expand(q0)) {
+      const items = await searchNaver(q, i < national ? 3 : 1);   // 전국 검색어는 기사가 많아서 300건까지 봐요
+      if (items) ok++;
+      for (const x of items || []) add(decode(decode(x.t)), x.u, x.s, new Date(x.p));
+      await sleep(120);
+    }
+  } catch (e) { console.log(`::error::네이버 뉴스 오류: ${e.message} (키가 맞는지, 하루 한도를 넘지 않았는지 확인해 주세요)`); }
+  if (!found.length) {
+    if (oldSrc === 'naver') { console.log('::warning::네이버 뉴스를 받지 못해서 기존 news.json을 그대로 둡니다.'); process.exit(0); }
+    naver = false; ok = 0;
+  }
+}
+if (!naver) for (const q of QUERIES) {
   const items = await search(q);
   if (items) ok++;
   for (const it of items || []) {
@@ -97,26 +120,27 @@ for (const q of QUERIES) {
     if (s && t.endsWith(' - ' + s)) t = t.slice(0, -(s.length + 3)).trim();
     const u = tag(it, 'link');
     const p = new Date(tag(it, 'pubDate'));
-    if (!t || !/^https?:\/\//.test(u) || isNaN(p) || NOT_NEWS.test(s) || SKIP_TITLE.test(t) || SKIP_CHARITY.test(t)) continue;
-    const c = isBroker(t) ? 1 : MARKET.test(t) ? 0 : -1;
-    if (c < 0) continue;
-    found.push({ t, u, s, p: p.toISOString(), c });
+    add(t, u, s, p);
   }
   await sleep(800);
 }
 
-if (ok === 0) { console.log('::warning::구글 뉴스를 하나도 받지 못해서 기존 news.json을 그대로 둡니다.'); process.exit(0); }
+if (ok === 0) { console.log('::warning::뉴스를 하나도 받지 못해서 기존 news.json을 그대로 둡니다.'); process.exit(0); }
 
 const since = Date.now() - KEEP_DAYS * 864e5;
 const seenU = new Map(), seenT = new Map(), items = [], cnt = [0, 0], cntR = {};
 const all = [...found, ...old.map(x => ({ ...x, old: true }))].map(x => ({ ...x, c: isBroker(x.t) ? 1 : 0, ...regionsOf(x.t) }))
   .filter(x => !SKIP_CHARITY.test(x.t) && (x.c || (MARKET.test(x.t) && !SKIP_ACCIDENT.test(x.t))) && !NOT_NEWS.test(x.s))
-  .sort((a, b) => b.p.localeCompare(a.p));
+  // 네이버에서 받을 때는 네이버 기사를 먼저 남기고, 예전 구글 기사는 겹치는 소식의 언론사 수에만 써요
+  .sort((a, b) => (naver ? isNaver(b.u) - isNaver(a.u) : 0) || b.p.localeCompare(a.p));
+let google = false;
 for (const x of all) {
+  if (naver && !isNaver(x.u)) google = true;
   if (Date.parse(x.p) < since || Date.parse(x.p) > Date.now() + 36e5) continue;
   const nt = norm(x.t);
   const same = seenU.get(x.u) || seenT.get(nt) || items.find(k => sameStory(k, x));
   if (same) { merge(same, x); continue; }
+  if (google) continue;
   seenU.set(x.u, x); seenT.set(nt, x);
   if (x.r.length) {
     const has = n => (cntR[n] ||= [0, 0]);
@@ -129,6 +153,6 @@ for (const x of all) {
   items.push(x);
 }
 
-writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), items: items.map(({ old, ...x }) => x) }));
-console.log(`뉴스 ${items.length}건 저장 (전국: 정책·시장 ${cnt[0]}, 중개업계 ${cnt[1]} / 이번에 찾은 기사 ${found.length}건)`);
+writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), src: naver ? 'naver' : 'google', items: items.map(({ old, ...x }) => x) }));
+console.log(`${naver ? '네이버' : '구글'} 뉴스 ${items.length}건 저장 (전국: 정책·시장 ${cnt[0]}, 중개업계 ${cnt[1]} / 이번에 찾은 기사 ${found.length}건)`);
 console.log('지역별 [정책·시장, 중개업계]', JSON.stringify(cntR));
