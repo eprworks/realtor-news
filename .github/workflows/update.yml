@@ -42,7 +42,7 @@ jobs:
           git pull --rebase -X theirs || git rebase --abort || true
           git push || true
       - name: 페이지 파일 모으기
-        run: mkdir -p _site && cp index.html news.json og.png _site/ && touch _site/.nojekyll
+        run: mkdir -p _site && cp index.html news.json og.png og-share.png _site/ && node scripts/share-page.mjs _site/share.html && touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
